@@ -1,61 +1,112 @@
 # Agentic Diagnostic Assistant
 
-An intelligent multi-turn clinical diagnostic assistant built on top of the DDXPlus benchmark dataset.
+An autonomous multi-turn clinical diagnostic assistant and explainable medical triage system trained on the **DDXPlus** dataset.
+
+## Key Features
+
+- **Tri-State Diagnostic Engine** (`src/diagnostic_engine.py`): Distinguishes **confirmed**, **denied**, and **unknown** symptoms for 49 DDXPlus pathologies with ICD-10 codes and 5-tier severity ratings.
+- **Information Gain Intake Agent** (`src/intake_agent.py`): Selects follow-up questions by Shannon Information Gain ($IG$), enforces parent-child clinical prerequisite rules, and applies an optional red-flag priority boost for Severity 1–2 emergencies.
+- **Multi-Agent Consultation & Triage Pipeline** (`src/pipeline.py`): Orchestrates Intake, GP + Specialist consultation fusion (`src/consultation_agents.py`), urgency/destination referral (`src/referral_agent.py`), and plain-language explanation (`src/explainer_agent.py`) with offline fallback when `OPENAI_API_KEY` is unset.
+- **Streamlit UI & CLI Tools**: Interactive web interface (`app.py`), terminal intake simulator (`simulate_intake.py`), and single-case inference script (`predict.py`).
+
+---
 
 ## Project Structure
+
 ```text
-agentic-diagnostic-assistant/
-│
+Explainable-medical-triage-system/
+├── app.py                      # Streamlit multi-agent consultation & benchmark UI
+├── predict.py                  # Quick differential diagnosis inference script
+├── simulate_intake.py          # Interactive & automated CLI intake simulator
+├── run_experiments.py          # Intake policy benchmark runner (uses full test CSV)
+├── requirements.txt            # Python dependencies
 ├── data/
 │   ├── raw/
-│   │   ├── release_conditions.json      # Pathology metadata (49 conditions, ICD-10, severity, symptoms)
-│   │   ├── release_evidences.json       # Evidence metadata (223 codes, questions, data types, value mappings)
-│   │   └── release_train_patients.csv   # Full train split (1,025,602 patient records)
+│   │   ├── release_conditions.json
+│   │   └── release_evidences.json
 │   └── processed/
-│       ├── ddxplus_train_10k.csv        # 10,000-row representative development split
-│       └── ddxplus_train_10k_decoded.csv# Decoded clinical features, symptoms, and antecedents
-│
+│       ├── ddxplus_train_10k.csv
+│       └── ddxplus_train_10k_decoded.csv
 ├── models/
-│   └── diagnostic_model.joblib          # Trained multi-class diagnostic model artifact
-│
-├── notebooks/
-│   ├── 01_ddxplus_exploration.ipynb     # Step 1 interactive exploration & statistics
-│   ├── 02_clinical_decoding_pipeline.ipynb # Step 1A clinical decoding & vignette generation
-│   └── 03_diagnostic_baseline.ipynb     # Step 2 diagnostic baseline training & simulation
-│
-├── src/
-│   ├── __init__.py                      # Package entry point
-│   ├── decoder.py                       # DDXPlusDecoder class
-│   └── diagnostic_engine.py             # DiagnosticEngine probabilistic classifier
-│
-├── tests/
-│   ├── test_decoder.py                  # Automated unit tests for decoder
-│   └── test_diagnostic_engine.py        # Automated unit tests for diagnostic engine
-│
-├── requirements.txt
-└── README.md
+│   └── diagnostic_model.joblib # Pre-trained tri-state classifier (scikit-learn 1.9.1)
+├── notebooks/                  # Exploration, decoding, baseline, and simulation notebooks
+├── scripts/                    # Training and evaluation scripts
+├── src/                        # Core diagnostic engine, agents, schemas, and pipeline
+└── tests/                      # Unit and integration test suite
 ```
 
-## Step 1: DDXPlus Dataset Setup & Understanding
-Explored raw dataset structure:
-- **Columns**: `AGE`, `SEX`, `PATHOLOGY`, `EVIDENCES`, `INITIAL_EVIDENCE`, `DIFFERENTIAL_DIAGNOSIS`
-- **Integrity**: 1,025,602 training records, 49 diseases, 0 missing values.
-- **Evidence Structure**: Binary (`B`), Categorical (`C`), and Multi-choice (`M`) evidence formats.
+---
 
-## Step 1A: Clinical Preprocessing & Evidence Decoder Pipeline
-Built the `DDXPlusDecoder` in [`src/decoder.py`](file:///d:/sathwik/Project/Agentic-diagnostic-assistant/src/decoder.py):
-- **Token Decoding**: Converts codes like `E_48`, `E_54_@_V_161`, and `E_56_@_4` into readable English concepts and values.
-- **Clinical Categorization**: Automatically separates acute presenting symptoms from medical history and risk factors (antecedents).
-- **Vignette Generator**: Produces formatted physician-grade clinical notes (`to_clinical_vignette()`).
-- **Batch Processing**: Produces `ddxplus_train_10k_decoded.csv` for downstream diagnostic modeling and the Multi-turn Intake Agent.
+## Installation & Setup
 
-## Step 2: Diagnostic Engine Baseline (Differential Diagnosis)
-Built the `DiagnosticEngine` in [`src/diagnostic_engine.py`](file:///d:/sathwik/Project/Agentic-diagnostic-assistant/src/diagnostic_engine.py):
-- **Feature Vectorizer**: Maps age, sex, and sparse multi-hot evidence tokens into unified vectors.
-- **Probabilistic Inference**: Produces probability distributions over all 49 pathologies.
-- **Benchmark Accuracy**:
-  - **Top-1 Accuracy**: **99.45%**
-  - **Top-3 Accuracy**: **100.00%**
-  - **Top-5 Accuracy**: **100.00%**
-- **Dynamic Uncertainty Collapse**: Verified that initial chief complaints yield an open differential (e.g., ~25% top candidate), converging toward >99% confidence as the patient interview progresses.
-- **Model Artifact**: Serialized to [`models/diagnostic_model.joblib`](file:///d:/sathwik/Project/Agentic-diagnostic-assistant/models/diagnostic_model.joblib).
+> **Prerequisites**: Python **3.13** (recommended to match the pinned `scikit-learn==1.9.1` model artifact) and Git.
+
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/Sathwik096/Explainable-medical-triage-system.git
+   cd Explainable-medical-triage-system
+   ```
+
+2. **Create and activate a virtual environment**:
+   ```bash
+   python -m venv venv
+   # Windows (PowerShell):
+   .\venv\Scripts\activate
+   # Linux/macOS:
+   source venv/bin/activate
+   ```
+
+3. **Install dependencies**:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Optional — Enable Live OpenAI Calls**:
+   The app and pipeline run **offline** by default. To enable live LLM consultation and explanations:
+   ```powershell
+   # Windows (PowerShell):
+   $env:OPENAI_API_KEY = "your-api-key-here"
+   ```
+   ```bash
+   # Linux/macOS:
+   export OPENAI_API_KEY="your-api-key-here"
+   ```
+
+---
+
+## Running the Application
+
+Everything below runs out of the box using `models/diagnostic_model.joblib` and `data/processed/ddxplus_train_10k.csv`:
+
+```bash
+# 1. Streamlit Web UI
+streamlit run app.py
+
+# 2. Automated CLI patient demo
+python simulate_intake.py --patient-index 0
+
+# 3. Interactive CLI consultation
+python simulate_intake.py --interactive
+
+# 4. Quick inference check
+python predict.py
+```
+
+---
+
+## Running Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+---
+
+## Training & Full Benchmarks (Optional)
+
+The full DDXPlus CSVs (`release_train_patients.csv`, `release_validate_patients.csv`, `release_test_patients.csv`) exceed GitHub's 100 MB limit and are excluded via `.gitignore`. They are **not** needed to run the app, CLI tools, or tests. Place them in `data/raw/` only if you want to retrain or run full-split evaluations:
+
+```bash
+python scripts/train_partial_model.py
+python run_experiments.py
+```

@@ -3,10 +3,12 @@ venv/
 env/
 ENV/
 
-# Large Raw Data (GitHub blocks files > 100 MB)
+# Large Raw Data (>100MB files blocked by GitHub)
 data/raw/*.csv
-data/raw/train.csv
 data/raw/release_train_patients.csv
+data/raw/release_validate_patients.csv
+data/raw/release_test_patients.csv
+data/raw/train.csv
 data/raw/test.csv
 data/raw/validate.csv
 
@@ -19,3 +21,8 @@ __pycache__/
 # OS files
 .DS_Store
 Thumbs.db
+
+#research paper
+research paper/
+
+New folder/
